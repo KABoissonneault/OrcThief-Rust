@@ -1,13 +1,22 @@
+use bevy_ecs::resource::Resource;
 use sdl3::pixels::Color;
 use std::time::{Duration, Instant};
 
 mod orc_thief;
 
-pub struct ModelIncrement;
+#[derive(Default, Resource)]
+struct ModelCounter {
+    counter: Duration,
+}
+
+struct ModelIncrement;
 
 impl orc_thief::model::ModelFrameTask for ModelIncrement {
     fn execute(&mut self, model: &mut orc_thief::model::Model, frame_delay: Duration) {
-        model.counter += frame_delay;
+        model
+            .world_mut()
+            .get_resource_or_init::<ModelCounter>()
+            .counter += frame_delay;
     }
 }
 
@@ -22,17 +31,23 @@ impl orc_thief::view::ViewFrameTask for CanvasGlow {
         view: &mut orc_thief::view::View,
         _: Duration,
     ) {
-        let i: u8 = (((model.counter.as_secs_f64() * self.speed) as u64) % 256) as u8;
-        if i < 128 {
-            view.canvas()
-                .set_draw_color(Color::RGB(2 * i, 64, 255 - 2 * i));
-        } else {
-            let j = 255 - i;
-            view.canvas()
-                .set_draw_color(Color::RGB(2 * j, 0, 255 - 2 * j));
-        }
+        match model.world().get_resource::<ModelCounter>() {
+            Some(model_counter) => {
+                let i: u8 =
+                    (((model_counter.counter.as_secs_f64() * self.speed) as u64) % 256) as u8;
+                if i < 128 {
+                    view.canvas()
+                        .set_draw_color(Color::RGB(2 * i, 64, 255 - 2 * i));
+                } else {
+                    let j = 255 - i;
+                    view.canvas()
+                        .set_draw_color(Color::RGB(2 * j, 0, 255 - 2 * j));
+                }
 
-        view.canvas().clear();
+                view.canvas().clear();
+            }
+            None => {}
+        }
     }
 }
 

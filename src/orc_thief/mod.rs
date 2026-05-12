@@ -1,6 +1,7 @@
 pub mod model;
 pub mod view;
 
+use crate::orc_thief::model::ModelFrameTask;
 use sdl3::keyboard::Keycode;
 use sdl3::video::Window;
 use sdl3::{EventPump, Sdl};
@@ -47,9 +48,7 @@ impl Game {
         let event_pump = system.sdl_context.event_pump().unwrap();
         Game {
             event_pump,
-            model: model::Model {
-                counter: Duration::new(0, 0),
-            },
+            model: model::Model::new(),
             model_frame_runner: model::ModelFrameRunner::new(Duration::from_millis(20)),
             view,
             view_frame_runner: view::ViewFrameRunner::new(),
@@ -84,7 +83,7 @@ impl Game {
             .update(&self.model, &mut self.view, time);
     }
 
-    pub fn add_model_frame_task(&mut self, task: Box<dyn model::ModelFrameTask>) {
+    pub fn add_model_frame_task(&mut self, task: Box<dyn ModelFrameTask>) {
         self.model_frame_runner.add_task(task);
     }
 

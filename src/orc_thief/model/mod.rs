@@ -1,12 +1,27 @@
 use std::time::Duration;
 
+use bevy_ecs::world::World;
+
 // Structure containing the state of the game being simulated. Does not contain any rendering,
 // just world data needed for the simulation
 pub struct Model {
-    pub counter: Duration,
+    world: World,
 }
 
-impl Model {}
+impl Model {
+    pub fn new() -> Model {
+        Model {
+            world: World::default(),
+        }
+    }
+
+    pub fn world(&self) -> &World {
+        &self.world
+    }
+    pub fn world_mut(&mut self) -> &mut World {
+        &mut self.world
+    }
+}
 
 // Task operating on the model each frame
 pub trait ModelFrameTask {
@@ -45,7 +60,7 @@ impl ModelFrameRunner {
         self.frame_buffer += time;
 
         let mut any_update = false;
-        while self.frame_buffer > self.frame_delay {
+        while self.frame_buffer >= self.frame_delay {
             self.frame_buffer -= self.frame_delay;
 
             if !self.tasks.is_empty() {
@@ -58,5 +73,52 @@ impl ModelFrameRunner {
         }
 
         any_update
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bevy_ecs::resource::Resource;
+
+    #[derive(Resource, Default)]
+    struct CallCount {
+        count: i64,
+    }
+
+    struct CallCountTask;
+    impl ModelFrameTask for CallCountTask {
+        fn execute(&mut self, model: &mut Model, _: Duration) {
+            model
+                .world_mut()
+                .get_resource_mut::<CallCount>()
+                .unwrap()
+                .count += 1;
+        }
+    }
+
+    #[test]
+    fn model_has_resource() {
+        let mut model = Model::new();
+        model.world_mut().insert_resource(CallCount::default());
+        assert!(model.world().get_resource::<CallCount>().is_some());
+    }
+
+    #[test]
+    fn task_called() {
+        let mut model = Model::new();
+        model.world_mut().insert_resource(CallCount::default());
+
+        let mut runner = ModelFrameRunner::new(Duration::from_millis(20));
+        runner.add_task(Box::new(CallCountTask {}));
+
+        runner.start();
+        runner.update(&mut model, Duration::from_millis(20));
+
+        assert_eq!(model.world().get_resource::<CallCount>().unwrap().count, 1);
+
+        runner.update(&mut model, Duration::from_millis(100));
+
+        assert_eq!(model.world().get_resource::<CallCount>().unwrap().count, 6);
     }
 }
